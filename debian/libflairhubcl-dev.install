@@ -1,0 +1,5 @@
+usr/include/flairhubcl.h
+usr/lib/*/libflairhubcl.so
+usr/lib/*/pkgconfig/flairhubcl.pc
+usr/lib/*/cmake/flairhubcl
+usr/share/man/man3/libflairhubcl.3

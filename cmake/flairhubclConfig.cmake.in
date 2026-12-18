@@ -1,0 +1,5 @@
+# find_package(flairhubcl): imports the target flairhubcl::flairhubcl.
+# SPDX-License-Identifier: Unlicense
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/flairhubclTargets.cmake")
+check_required_components(flairhubcl)

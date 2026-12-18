@@ -1,0 +1,22 @@
+# Build trees
+/build/
+/obj-*/
+# Debian build products
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper.log
+/debian/flairhubcl/
+/debian/libflairhubcl0/
+/debian/libflairhubcl-dev/
+/debian/python3-flairhubcl/
+/debian/tmp/
+# Python
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Downloads in progress and benchmark logs
+*.part
+*.lock
+bench.log

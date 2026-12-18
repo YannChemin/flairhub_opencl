@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: Unlicense
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake --with python3
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DFLAIRHUBCL_BUILD_TESTS=OFF \
+	    -DFLAIRHUBCL_PYTHON_DIR=lib/python3/dist-packages
+
+# The tests need an OpenCL device and the model weights: run them with
+# "flairhubcl selftest" after installation.
+override_dh_auto_test:

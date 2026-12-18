@@ -1,0 +1,178 @@
+.\" SPDX-License-Identifier: Unlicense
+.TH FLAIRHUBCL 1 "December 2026" "flairhubcl 0.1.0" "User Commands"
+.SH NAME
+flairhubcl \- FLAIR-HUB land-cover and crop-type mapping on OpenCL devices
+.SH SYNOPSIS
+.B flairhubcl
+[\fIoptions\fR]
+.br
+.B flairhubcl info
+[\fB\-\-json\fR]
+.br
+.B flairhubcl fetch
+[\fB\-\-models\-dir\fR \fIdir\fR] \fImodel\fR...
+.br
+.B flairhubcl selftest
+[\fB\-\-golden\fR \fIdir\fR] [\fB\-d\fR \fIdevice\fR] [\fB\-s\fR \fIprecision\fR]
+.SH DESCRIPTION
+.B flairhubcl
+runs the IGN FLAIR-HUB single-modality Swin-UperNet models over a
+georeferenced image on an OpenCL device (GPU, or CPU through PoCL), without
+Python or PyTorch. It slices the image into overlapping tiles as the
+upstream \fIflair_zonal_detection\fR tool does, keeps the inner part of each
+tile, and writes one GeoTIFF per task:
+\fI<name>_<task>_argmax_COG.tif\fR (class index, with category names and
+the FLAIR-HUB colour table) or \fI<name>_<task>_class-prob_COG.tif\fR
+(round(255 \(mu softmax) per class).
+.PP
+The model weights are fetched from Hugging Face (\fBhuggingface.co/IGNF\fR)
+on first use into \fI~/models/flair-hub/<repository>/\fR, with the model
+card that gives the input bands and normalisation; nothing else uses the
+network. The upstream \fIconfig_zonal_detection.yaml\fR can be given with
+\fB\-c\fR. Settings apply in this order: built-in defaults, model card,
+configuration file, command line.
+.SH SUBCOMMANDS
+.TP
+.B info \fR[\fB\-\-json\fR]
+Version, ABI, OpenCL devices with their detected profile, the device and
+profile that would be used, the models folder and, for every published
+model, whether it is supported and downloaded.
+.TP
+.B fetch \fImodel\fR...
+Download models and their cards (resumed, retried, checked against the size
+and sha256 listed by Hugging Face) and print the checkpoint paths.
+.TP
+.B selftest
+Run every model whose golden tile is installed
+(\fI/usr/share/flairhubcl/selftest\fR) and whose weights are downloaded, and
+compare its logits with the PyTorch ones: relative L2 error at most 1e-4
+(2e-2 with fp16 weights) and classes agreeing on at least 99.9 % of the
+pixels (99.5 % with fp16). Nothing is downloaded.
+.SH OPTIONS
+.SS Input and model
+.TP
+.BR \-c ", " \-\-config " \fIfile\fR"
+Upstream zonal configuration (YAML). Exactly one single-date modality must
+be active; time series, multimodal configurations and DEM_ELEV with
+calc_elevation are refused; write_dataframe is ignored with a warning.
+.TP
+.BR \-i ", " \-\-input " \fIfile\fR"
+Input image, any GDAL raster, north-up with square pixels.
+.TP
+.BR \-m ", " \-\-model " \fIname\fR|\fIfile\fR"
+Repository (e.g. LC-A_IR_swinbase-upernet, with or without the IGNF/ and
+FLAIR-HUB_ prefixes) or a local .safetensors file, whose card is the
+README.md beside it.
+.TP
+.BI \-\-models\-dir " dir"
+Models folder (default \fB$FLAIRHUBCL_MODELS\fR, else
+\fI~/models/flair-hub\fR).
+.TP
+.B \-\-no\-download
+Fail instead of fetching missing weights.
+.TP
+.BR \-l ", " \-\-list\-models
+Same as \fBinfo\fR.
+.TP
+.B \-\-fetch
+Download the model and print its path.
+.TP
+.BI \-\-channels " list"
+1-based input bands, e.g. 4,1,2.
+.TP
+.BI \-\-means " list" "\fR, " \-\-stds " list"
+Normalisation means and standard deviations, one per band.
+.TP
+.BI \-\-norm " type"
+custom (default), scaling or without.
+.SS Output
+.TP
+.BR \-o ", " \-\-output " \fIdir\fR"
+Output folder, created if missing (default .).
+.TP
+.BR \-n ", " \-\-name " \fIname\fR"
+Output name prefix (default: the input file name without extension).
+.TP
+.BI \-\-output\-type " type"
+argmax (default) or class_prob.
+.TP
+.BI \-\-resolution " size"
+Output pixel size; nearest-neighbour resampling as scipy.ndimage.zoom.
+.TP
+.B \-\-no\-cog
+Keep plain tiled GeoTIFFs instead of Cloud Optimized GeoTIFFs.
+.TP
+.BI \-\-tasks " list"
+Comma-separated tasks to run (default: all of the model).
+.TP
+.B \-\-json
+Print a JSON summary (device, profile, power state, outputs and class
+names) on stdout.
+.SS Tiling
+.TP
+.BI \-\-tile " px"
+Tile side, a multiple of 32, at least 256 for window 7 and 416 for window
+12 (default 2048).
+.TP
+.BI \-\-margin " px"
+Overlap discarded on each side of a tile (default 512).
+.SS OpenCL
+.TP
+.BR \-d ", " \-\-device " \fIdevice\fR"
+auto (default), gpu or cpu.
+.TP
+.BI \-\-platform " name"
+Only platforms whose name contains \fIname\fR.
+.TP
+.BR \-f ", " \-\-profile " \fIprofile\fR"
+auto (default), cpu, igpu, dgpu or egpu. A forced profile that cannot run
+is an error.
+.TP
+.BR \-s ", " \-\-precision " \fIprecision\fR"
+fp32 (default) or fp16 weight storage; arithmetic stays in fp32.
+.TP
+.B \-\-kernel\-profile
+Time every kernel and print time, GFLOP/s, GB/s and FLOP/byte.
+.TP
+.B \-\-list\-devices
+List the OpenCL devices.
+.SS Validation
+.TP
+.BI \-\-test\-input " file" " \-\-dump " file
+Run one normalised tile (tensor x of a safetensors file) and write the
+encoder features and 1/4-scale logits.
+.SH ENVIRONMENT
+.TP
+.B FLAIRHUBCL_MODELS
+Models folder.
+.TP
+.B FLAIRHUBCL_OFFLINE
+When 1, never download: missing weights are an error.
+.TP
+.B FLAIRHUBCL_DEVICE
+Default device.
+.TP
+.B FLAIRHUBCL_PROFILE_KERNELS
+When 1, time every kernel.
+.TP
+.B FLAIRHUBCL_SELFTEST_DIR
+Golden tiles of \fBselftest\fR.
+.PP
+Progress goes to the terminal and to a MetaMonitor slot
+flairhubcl-<name> (https://github.com/YannChemin/MetaMonitor).
+.SH EXIT STATUS
+0 on success, 1 on failure, 2 on a usage error.
+.SH EXAMPLES
+.nf
+flairhubcl fetch LC-A_IR_swintiny-upernet
+flairhubcl -m LC-A_IR_swinbase-upernet -i ortho_rgbi.tif -o out
+flairhubcl -c config_zonal_detection.yaml --json
+FLAIRHUBCL_OFFLINE=1 flairhubcl selftest
+.fi
+.SH SEE ALSO
+.BR libflairhubcl (3),
+.BR gdalinfo (1)
+.PP
+FLAIR-HUB: https://github.com/IGNF/FLAIR-HUB
+.SH AUTHORS
+Yann Chemin. Model architecture and weights by IGN (FLAIR-HUB team).

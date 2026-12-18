@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: flairhubcl
+Description: FLAIR-HUB land-cover and crop-type inference (Swin-UperNet) with OpenCL
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lflairhubcl
+Cflags: -I${includedir}

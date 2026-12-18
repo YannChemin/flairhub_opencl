@@ -1,0 +1,111 @@
+.\" SPDX-License-Identifier: Unlicense
+.TH LIBFLAIRHUBCL 3 "December 2026" "libflairhubcl 0.1.0" "Library Functions Manual"
+.SH NAME
+libflairhubcl \- FLAIR-HUB land-cover inference on OpenCL devices
+.SH SYNOPSIS
+.nf
+.B #include <flairhubcl.h>
+.PP
+.B cc prog.c $(pkg-config \-\-cflags \-\-libs flairhubcl)
+.PP
+CMake: \fBfind_package(flairhubcl)\fR, target \fBflairhubcl::flairhubcl\fR.
+.fi
+.SH DESCRIPTION
+libflairhubcl runs the IGN FLAIR-HUB single-modality Swin-UperNet models
+(timm Swin Transformer encoder, segmentation_models_pytorch 0.4.0 UperNet
+decoder) on any OpenCL 1.2 device, from the released .safetensors
+checkpoints. It predicts one square window of an image, or tiles a whole
+image as flair_zonal_detection does and writes GeoTIFFs or returns arrays.
+.PP
+Every function that can fail takes an error buffer \fIerr\fR of
+\fIerrlen\fR bytes and returns NULL or a negative \fBFHCL_E*\fR code;
+\fBfhcl_last_error\fR() gives the code of the calling thread's last failure
+and \fBfhcl_status_name\fR() its name. The library never exits the
+process and never writes to stdout. Contexts are independent; each is used
+by one thread at a time.
+.SS Versions
+\fBfhcl_version\fR() returns "0.1.0"; \fBfhcl_abi_version\fR() returns
+\fBFHCL_ABI_VERSION\fR, bumped with the SONAME on incompatible changes.
+.SS Contexts
+\fBfhcl_ctx_options_default\fR() fills \fBfhcl_ctx_options\fR: device
+("auto", "gpu", "cpu"), platform substring, \fBfhcl_profile\fR (AUTO, CPU,
+IGPU, DGPU, EGPU), \fBfhcl_precision\fR (FP32, FP16 weight storage),
+verbose level, kernel_profile, metamonitor, slot_id/slot_name, progress and
+log callbacks and their user pointer. \fBfhcl_ctx_create\fR() selects the
+device and builds the kernels; \fBfhcl_ctx_profile\fR() and
+\fBfhcl_ctx_profile_reason\fR() say which profile was chosen and why.
+\fBfhcl_list_devices\fR() prints the devices (text or JSON);
+\fBfhcl_print_kernel_profile\fR() prints the kernel timing.
+.SS Models
+\fBfhcl_models_list\fR() gives the published models.
+\fBfhcl_weights_status\fR() says whether a model's weights are present,
+\fBfhcl_fetch\fR() downloads them (resumed, retried, size and sha256
+checked), and \fBfhcl_offline\fR() is true under FLAIRHUBCL_OFFLINE=1.
+\fBfhcl_model_load\fR() loads a model (fetching it unless the
+\fBfhcl_model_options\fR download field is 0) and reads its input bands and
+normalisation from the model card. \fBfhcl_model_info_get\fR(),
+\fBfhcl_model_class_name\fR(), \fBfhcl_model_class_color\fR(),
+\fBfhcl_model_set_input\fR() and \fBfhcl_model_set_class_names\fR() read and
+change them.
+.SS Images and inference
+\fBfhcl_image_read\fR() opens a raster through GDAL;
+\fBfhcl_image_from_array\fR() wraps band-sequential caller memory without
+copying it. \fBfhcl_predict_tile\fR() runs one window and returns an
+\fBfhcl_result\fR: one uint8 array per task, class indices
+(\fBFHCL_OUTPUT_ARGMAX\fR) or round(255 \(mu softmax) per class
+(\fBFHCL_OUTPUT_CLASS_PROB\fR), freed with \fBfhcl_result_free\fR().
+\fBfhcl_zonal_run\fR() tiles a file into GeoTIFFs
+(\fBfhcl_zonal_output_path\fR() names them) and \fBfhcl_zonal_array\fR()
+returns the same in memory; \fBfhcl_zonal_options\fR holds the tile,
+margin, output type, resolution, COG flag, output name and task list.
+.SS Configuration and validation
+\fBfhcl_config_read\fR() reads an upstream config_zonal_detection.yaml.
+\fBfhcl_dump_tile\fR() and \fBfhcl_test_tile\fR() write the features and
+logits of a normalised tile; \fBfhcl_selftest\fR() compares the installed
+models with the golden PyTorch tiles.
+.SH EXAMPLE
+.nf
+#include <stdio.h>
+#include <flairhubcl.h>
+
+int main(void)
+{
+    char err[512];
+    fhcl_ctx *ctx = fhcl_ctx_create(NULL, err, sizeof(err));
+    fhcl_model *m;
+    fhcl_zonal_options zo;
+
+    if (!ctx) {
+        fprintf(stderr, "%s\\n", err);
+        return 1;
+    }
+    m = fhcl_model_load(ctx, "LC-A_IR_swintiny-upernet", NULL, err,
+                        sizeof(err));
+    if (!m) {
+        fprintf(stderr, "%s [%s]\\n", err,
+                fhcl_status_name(fhcl_last_error()));
+        return 1;
+    }
+    fhcl_zonal_options_default(&zo);
+    zo.tile = 1024;
+    zo.margin = 256;
+    if (fhcl_zonal_run(m, "ortho.tif", "out", &zo, err, sizeof(err)))
+        fprintf(stderr, "%s\\n", err);
+    fhcl_model_free(m);
+    fhcl_ctx_destroy(ctx);
+    return 0;
+}
+.fi
+.SH ENVIRONMENT
+FLAIRHUBCL_MODELS, FLAIRHUBCL_OFFLINE, FLAIRHUBCL_DEVICE,
+FLAIRHUBCL_PROFILE_KERNELS, FLAIRHUBCL_SELFTEST_DIR; see
+.BR flairhubcl (1).
+Progress also goes to MetaMonitor (https://github.com/YannChemin/MetaMonitor)
+unless the metamonitor option is 0.
+.SH SEE ALSO
+.BR flairhubcl (1)
+.PP
+The Python module flairhubcl (package python3-flairhubcl) binds this
+library.
+.SH AUTHORS
+Yann Chemin. Model architecture and weights by IGN (FLAIR-HUB team).
