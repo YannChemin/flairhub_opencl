@@ -49,7 +49,7 @@ Empty folders: `cli include python src debian doc tools`.
    MetaMonitor slot `flairhubcl-download-<repo>`.
 5. **Device adaptation** (already started in `ocl_backend.c`): profiles
    `auto|cpu|igpu|dgpu|egpu`, `fp32|fp16`, reason logged, a forced profile
-   that cannot run fails loudly; the bandwidth rules of `~/.claude/CLAUDE.md`
+   that cannot run fails loudly; the bandwidth rules of the OpenCL ports
    (mapped transfers on iGPU with driver-placed buffers, fused epilogues,
    resident weights, double-buffered tiles on slow links, CPU profile
    with its own kernels or BLAS); `FLAIRHUBCL_PROFILE_KERNELS=1` with
