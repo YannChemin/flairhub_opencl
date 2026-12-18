@@ -1,4 +1,5 @@
 libflairhubcl.so.0 libflairhubcl0 #MINVER#
+* Build-Depends-Package: libflairhubcl-dev
  fhcl_abi_version@Base 0.1.0
  fhcl_config_free@Base 0.1.0
  fhcl_config_read@Base 0.1.0

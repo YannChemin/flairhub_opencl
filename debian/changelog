@@ -1,3 +1,16 @@
+flairhubcl (0.1.1) unstable; urgency=medium
+
+  * Fix the zonal run on an image narrower than the tile (with margins): the
+    last column of tiles was clamped left of the image, every tile was
+    skipped, and the map came out as class 0 everywhere. Tiles now start at
+    the left edge, and a run that writes no tile is an error.
+  * On an image whose short side is smaller than the tile, use the largest
+    tile that fits (a multiple of 32, at least the model's minimum) with the
+    margin scaled in proportion, instead of a tile of zero padding.
+  * C API test: a small image, and tiles sized to the model's minimum.
+
+ -- Yann Chemin <dr.yann.chemin@gmail.com>  Fri, 18 Dec 2026 12:00:00 +0100
+
 flairhubcl (0.1.0) unstable; urgency=medium
 
   * Initial release: FLAIR-HUB single-modality Swin-UperNet land-cover and

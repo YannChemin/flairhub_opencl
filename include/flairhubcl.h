@@ -49,8 +49,8 @@ extern "C" {
 
 #define FHCL_VERSION_MAJOR 0
 #define FHCL_VERSION_MINOR 1
-#define FHCL_VERSION_PATCH 0
-#define FHCL_VERSION       "0.1.0"
+#define FHCL_VERSION_PATCH 1
+#define FHCL_VERSION       "0.1.1"
 /* Bumped, with the SONAME, on every incompatible change of this header
  * (functions, structures, enumerations). */
 #define FHCL_ABI_VERSION 0
@@ -347,7 +347,11 @@ int fhcl_predict_tile(fhcl_model *m, const fhcl_image *img, int col, int row,
                       char *err, size_t errlen);
 
 typedef struct {
-    int tile;   /* Tile side in pixels (default 2048), a multiple of 32. */
+    /* Tile side in pixels (default 2048), a multiple of 32. On an image
+     * whose short side is smaller, the largest multiple of 32 that fits is
+     * used instead (at least the model's min_tile), with the margin scaled
+     * in proportion. */
+    int tile;
     int margin; /* Overlap discarded on each side (default 512). */
     fhcl_output_type output_type;
     double resolution; /* Output pixel size; 0 keeps the input's. */

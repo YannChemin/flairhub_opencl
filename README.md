@@ -228,8 +228,9 @@ profile for comparison; a forced profile that cannot run is an error.
 - `egpu`: the same kernels, with transfers through a pinned staging
   buffer.
 
-`--precision fp16` stores the GEMM weights as half (this needs
-`cl_khr_fp16`); the arithmetic stays FP32.
+`--precision fp16` stores the GEMM weights as half. They are read with
+`vload_half`, which is core OpenCL, so it also runs on devices without
+`cl_khr_fp16` (PoCL); the arithmetic stays FP32.
 
 ## Validation
 
@@ -313,7 +314,14 @@ Swin-base at the default 2048 px tile covers the same image (4 tiles) in
 23 s.
 
 `tools/bench.sh IMAGE [MODEL]` times each device and precision, and logs
-the power state with every timing. Never compare timings taken on
+the power state with every timing. On 18 December 2026, with the same
+image and tiles (mains power, battery 97 %, "balanced"):
+
+| Device | FP32 weights | FP16 weights |
+|---|---|---|
+| Iris Xe (Intel compute-runtime) | 10.1 s | 9.7 s |
+| PoCL CPU profile | 121 s | 115 s |
+ Never compare timings taken on
 different power states.
 
 ## Implementation notes

@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: Unlicense
-.TH FLAIRHUBCL 1 "December 2026" "flairhubcl 0.1.0" "User Commands"
+.TH FLAIRHUBCL 1 "December 2026" "flairhubcl 0.1.1" "User Commands"
 .SH NAME
 flairhubcl \- FLAIR-HUB land-cover and crop-type mapping on OpenCL devices
 .SH SYNOPSIS
@@ -112,7 +112,10 @@ names) on stdout.
 .TP
 .BI \-\-tile " px"
 Tile side, a multiple of 32, at least 256 for window 7 and 416 for window
-12 (default 2048).
+12 (default 2048). On an image whose short side is smaller than the tile,
+the largest multiple of 32 that fits is used instead (never below that
+minimum), with the margin scaled in proportion, so that the image is not
+predicted inside a tile made mostly of zero padding.
 .TP
 .BI \-\-margin " px"
 Overlap discarded on each side of a tile (default 512).

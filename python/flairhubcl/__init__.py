@@ -354,7 +354,7 @@ def _stdio(fd):
 
 
 def version():
-    """Version of libflairhubcl, e.g. ``"0.1.0"``."""
+    """Version of libflairhubcl, e.g. ``"0.1.1"``."""
     return _s(_lib.fhcl_version())
 
 

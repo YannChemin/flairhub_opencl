@@ -7,6 +7,7 @@
 /debian/files
 /debian/*.substvars
 /debian/*.debhelper.log
+/debian/*.debhelper
 /debian/flairhubcl/
 /debian/libflairhubcl0/
 /debian/libflairhubcl-dev/

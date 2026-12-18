@@ -892,6 +892,33 @@ int fhcl_zonal_output_path(const fhcl_model *m, const char *input_path,
     return FHCL_OK;
 }
 
+/* An image smaller than the tile would be predicted inside a tile that is
+ * mostly zero padding, which changes the classes (on a 560 x 404 image the
+ * default 2048 px tile found a third of the water). Use the largest tile
+ * that fits the image's short side instead (a multiple of 32, never below
+ * the model's minimum), with the margin scaled in proportion. */
+static void fit_tile(const struct fh_model *m, int W, int H, int *tile,
+                     int *margin)
+{
+    const int side = W < H ? W : H, mt = fh_model_min_tile(m);
+    int t = side / 32 * 32, mg;
+
+    if (side >= *tile)
+        return;
+    if (t < mt)
+        t = mt;
+    if (t >= *tile)
+        return;
+    mg = (int)lround((double)*margin * t / *tile);
+    if (2 * mg >= t)
+        mg = t / 2 - 1;
+    G_message(_("Image %d x %d is smaller than the %d px tile: tiles of %d "
+                "px, margin %d"),
+              W, H, *tile, t, mg);
+    *tile = t;
+    *margin = mg;
+}
+
 static int zonal(fhcl_model *m, const fhcl_image *img, const char *input_path,
                  const char *output_dir, const fhcl_zonal_options *options,
                  fhcl_result **out, char *err, size_t errlen)
@@ -947,11 +974,14 @@ static int zonal(fhcl_model *m, const fhcl_image *img, const char *input_path,
     job.in = &m->input;
     job.tile = o->tile;
     job.margin = o->margin;
+    if (o->margin >= 0 && 2 * o->margin < o->tile)
+        fit_tile(&m->m, GDALGetRasterXSize(ds), GDALGetRasterYSize(ds),
+                 &job.tile, &job.margin);
     job.class_prob = o->output_type == FHCL_OUTPUT_CLASS_PROB;
     job.cog = o->cog;
     job.out_res = o->resolution;
     job_tasks(m, o, &job);
-    fh_model_alloc(&m->m, o->tile);
+    fh_model_alloc(&m->m, job.tile);
     zonal_run(&m->m, &job);
     if (input_path)
         GDALClose(ds);

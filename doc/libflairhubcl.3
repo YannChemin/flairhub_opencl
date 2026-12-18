@@ -1,5 +1,5 @@
 .\" SPDX-License-Identifier: Unlicense
-.TH LIBFLAIRHUBCL 3 "December 2026" "libflairhubcl 0.1.0" "Library Functions Manual"
+.TH LIBFLAIRHUBCL 3 "December 2026" "libflairhubcl 0.1.1" "Library Functions Manual"
 .SH NAME
 libflairhubcl \- FLAIR-HUB land-cover inference on OpenCL devices
 .SH SYNOPSIS
@@ -24,7 +24,7 @@ and \fBfhcl_status_name\fR() its name. The library never exits the
 process and never writes to stdout. Contexts are independent; each is used
 by one thread at a time.
 .SS Versions
-\fBfhcl_version\fR() returns "0.1.0"; \fBfhcl_abi_version\fR() returns
+\fBfhcl_version\fR() returns "0.1.1"; \fBfhcl_abi_version\fR() returns
 \fBFHCL_ABI_VERSION\fR, bumped with the SONAME on incompatible changes.
 .SS Contexts
 \fBfhcl_ctx_options_default\fR() fills \fBfhcl_ctx_options\fR: device

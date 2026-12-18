@@ -2,7 +2,7 @@
 # command and the flairhubcl Python module.
 # SPDX-License-Identifier: Unlicense
 cmake_minimum_required(VERSION 3.16)
-project(flairhubcl VERSION 0.1.0 LANGUAGES C)
+project(flairhubcl VERSION 0.1.1 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

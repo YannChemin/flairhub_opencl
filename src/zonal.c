@@ -54,15 +54,20 @@ static struct tile *make_tiles(double minx, double miny, double maxx,
             double x = minx - gm + i * step, y = miny - gm + j * step;
             struct tile c;
 
+            /* Upstream clamps the last column to the right edge. On an
+             * image narrower than the tile that pushes the inner part left
+             * of the image, and no tile is written; anchor it on the left
+             * edge instead (outputs are placed from the top-left, so the
+             * row clamp, which keeps the top edge, is right as it is). */
             if (x + size > maxx + gm)
-                x = maxx + gm - size;
+                x = fmax(maxx + gm - size, minx - gm);
             if (y + size > maxy + gm)
                 y = maxy + gm - size;
             c.x = x;
             c.y = y;
             c.left = x + gm;
             c.right = fmin(x + size - gm, maxx);
-            c.bottom = y + gm;
+            c.bottom = fmax(y + gm, miny);
             c.top = fmin(y + size - gm, maxy);
             for (k = 0; k < n; k++)
                 if (fabs(t[k].left - c.left) < 5e-7 &&
@@ -231,7 +236,7 @@ void zonal_run(struct fh_model *m, struct zonal_job *job)
     const int T = job->tile, M = job->margin, n = T - 2 * M;
     const int to_files = job->output_dir != NULL;
     const char *label = job->label;
-    int W, H, OW, OH, ntiles, i, u, rescale, georef = 1;
+    int W, H, OW, OH, ntiles, i, u, rescale, georef = 1, written = 0;
     struct tile *tiles;
     float *img;
     unsigned char *pred;
@@ -415,6 +420,7 @@ void zonal_run(struct fh_model *m, struct zonal_job *job)
                                      GDT_Byte, 0, 0) != CE_None)
                         G_fatal_code(FHCL_EIO, _("Unable to write <%s>"),
                                      paths[tk]);
+            written++;
             G_free(z);
         }
         progress_end();
@@ -422,6 +428,11 @@ void zonal_run(struct fh_model *m, struct zonal_job *job)
     G_free(img);
     G_free(pred);
     G_free(tiles);
+    if (written == 0)
+        G_fatal_code(FHCL_EINVAL,
+                     _("No tile of %d px (margin %d) overlaps <%s>: nothing "
+                       "was predicted"),
+                     T, M, label);
 
     if (job->result) {
         fhcl_result *r = job->result;

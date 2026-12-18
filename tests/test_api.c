@@ -157,11 +157,12 @@ int main(int argc, char **argv)
     ctx2 = make_ctx(NULL);
     m2 = fhcl_model_load(ctx2, model_name, &mo, err, sizeof(err));
     CHECK(m2 != NULL, "second context and model");
-    rc = fhcl_predict_tile(m, img, 0, 0, 256, FHCL_OUTPUT_ARGMAX, &r1, err,
-                           sizeof(err));
-    rc |= fhcl_predict_tile(m2, img, 0, 0, 256, FHCL_OUTPUT_ARGMAX, &r2, err,
-                            sizeof(err));
-    for (i = 0, diff = 0; rc == FHCL_OK && i < 256 * 256; i++)
+    rc = fhcl_predict_tile(m, img, 0, 0, info.min_tile, FHCL_OUTPUT_ARGMAX, &r1,
+                           err, sizeof(err));
+    rc |= fhcl_predict_tile(m2, img, 0, 0, info.min_tile, FHCL_OUTPUT_ARGMAX,
+                            &r2, err, sizeof(err));
+    for (i = 0, diff = 0; rc == FHCL_OK && i < info.min_tile * info.min_tile;
+         i++)
         diff += r1->task[0].data[i] != r2->task[0].data[i];
     CHECK(rc == FHCL_OK && diff == 0, "two contexts agree (%ld differ)", diff);
     fhcl_result_free(r1);
@@ -199,6 +200,51 @@ int main(int argc, char **argv)
         rmdir(tmpdir);
     }
     fhcl_result_free(r3);
+
+    /* An image smaller than the tile: the default 2048 px tile gives the
+     * same map as the fitted tile asked for explicitly, and not a single
+     * class (flairhubcl 0.1.0 wrote class 0 everywhere). 300 x 200 px is
+     * below the 256 px minimum of window 7 in rows. */
+    if (rows >= 200 && cols >= 300) {
+        const int sr = 200, sc = 300;
+        unsigned char *sp = malloc((size_t)bands * sr * sc);
+        double gt[6] = {0};
+        fhcl_image *small;
+        fhcl_result *ra = NULL, *rb = NULL;
+        long distinct = 0;
+        int b, y;
+
+        for (b = 0; b < bands; b++)
+            for (y = 0; y < sr; y++)
+                memcpy(sp + ((size_t)b * sr + y) * sc,
+                       pix + ((size_t)b * rows + y) * cols, sc);
+        {
+            GDALDatasetH ds = GDALOpen(image, GA_ReadOnly);
+
+            GDALGetGeoTransform(ds, gt);
+            GDALClose(ds);
+        }
+        small = fhcl_image_from_array(sp, FHCL_DT_UINT8, bands, sr, sc, gt,
+                                      "EPSG:2154", err, sizeof(err));
+        fhcl_zonal_options_default(&zo);
+        rc = fhcl_zonal_array(m, small, &zo, &ra, err, sizeof(err));
+        zo.tile = info.min_tile;
+        zo.margin = (int)(512.0 * zo.tile / 2048 + 0.5);
+        rc |= fhcl_zonal_array(m, small, &zo, &rb, err, sizeof(err));
+        for (i = 0, diff = 0; rc == FHCL_OK && i < sr * sc; i++) {
+            diff += ra->task[0].data[i] != rb->task[0].data[i];
+            distinct += ra->task[0].data[i] != ra->task[0].data[0];
+        }
+        CHECK(rc == FHCL_OK && ra->rows == sr && ra->cols == sc && diff == 0 &&
+                  distinct > 0,
+              "small image: default tile fitted (%ld differ, %ld not class "
+              "%d)",
+              diff, distinct, rc == FHCL_OK ? ra->task[0].data[0] : -1);
+        fhcl_result_free(ra);
+        fhcl_result_free(rb);
+        fhcl_image_free(small);
+        free(sp);
+    }
     fhcl_image_free(arr);
     fhcl_image_free(img);
     free(pix);
